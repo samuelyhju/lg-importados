@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#F1F5F9"/>
+  <radialGradient id="g10" cx="50%" cy="48%" r="58%">
+    <stop offset="0%" stop-color="#FFFFFF"/>
+    <stop offset="100%" stop-color="#E2E8F0"/>
+  </radialGradient>
+  <rect width="800" height="600" fill="url(#g10)"/>
+  <ellipse cx="400" cy="505" rx="220" ry="18" fill="#CBD5E1" opacity="0.7"/>
+  <!-- X-One Shield Packaging / Screen Protector -->
+  <g transform="translate(210, 96)">
+    <rect x="0" y="0" width="220" height="390" rx="28" fill="#0A2540" stroke="#1E293B" stroke-width="3"/>
+    <rect x="18" y="24" width="184" height="342" rx="18" fill="#F8FAFC" opacity="0.14" stroke="#38BDF8" stroke-width="2"/>
+    <path d="M110 135 L155 155 V205 C155 240 132 268 110 278 C88 268 65 240 65 205 V155 Z" fill="#0EA5E9" opacity="0.25" stroke="#38BDF8" stroke-width="3"/>
+    <text x="110" y="216" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-weight="700" font-size="22">X-ONE</text>
+  </g>
+  <!-- 20W USB-C Charger Adapter -->
+  <g transform="translate(465, 210)">
+    <rect x="0" y="0" width="136" height="176" rx="22" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
+    <rect x="44" y="176" width="12" height="38" rx="6" fill="#94A3B8"/>
+    <rect x="80" y="176" width="12" height="38" rx="6" fill="#94A3B8"/>
+    <rect x="52" y="34" width="32" height="12" rx="6" fill="#334155"/>
+    <text x="68" y="112" text-anchor="middle" fill="#0A2540" font-family="sans-serif" font-weight="700" font-size="20">20W</text>
+    <text x="68" y="134" text-anchor="middle" fill="#64748B" font-family="sans-serif" font-weight="600" font-size="13">USB-C</text>
+  </g>
+</svg>

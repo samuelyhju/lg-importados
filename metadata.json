@@ -1,0 +1,6 @@
+{
+  "name": "LG Importados",
+  "description": "LG Importados em Porto Nacional - TO: iPhones novos e seminovos, informática e acessórios originais X-One e Eskilo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

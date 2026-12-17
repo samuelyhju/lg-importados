@@ -1,0 +1,229 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isSelf(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrapDev() {
+      return isEmailVerified()
+        && request.auth.token.email == 'samuelnetolopesdecarvalho@gmail.com'
+        && (
+          !exists(/databases/$(database)/documents/settings/access) ||
+          get(/databases/$(database)/documents/settings/access).data.bootstrapRevoked != true
+        );
+    }
+
+    function isAdminRecordActive() {
+      return isEmailVerified()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    function isVerifiedAdmin() {
+      return isAdminRecordActive() || isBootstrapDev();
+    }
+
+    // --- Validation Blueprints ---
+    function isValidSpecs(specs) {
+      return specs is map
+        && specs.keys().hasAll([
+          'storage', 'ram', 'processor', 'screen', 'camera',
+          'battery', 'color', 'warranty', 'includedItems'
+        ])
+        && specs.keys().hasOnly([
+          'storage', 'ram', 'processor', 'screen', 'camera',
+          'battery', 'color', 'warranty', 'includedItems'
+        ])
+        && specs.storage is string && specs.storage.size() <= 120
+        && specs.ram is string && specs.ram.size() <= 120
+        && specs.processor is string && specs.processor.size() <= 120
+        && specs.screen is string && specs.screen.size() <= 140
+        && specs.camera is string && specs.camera.size() <= 160
+        && specs.battery is string && specs.battery.size() <= 120
+        && specs.color is string && specs.color.size() <= 80
+        && specs.warranty is string && specs.warranty.size() <= 120
+        && specs.includedItems is string && specs.includedItems.size() <= 300;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'name', 'brand', 'category', 'condition', 'price',
+          'stockStatus', 'featured', 'active', 'imageUrl',
+          'description', 'specs', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'brand', 'category', 'condition', 'price',
+          'stockStatus', 'featured', 'active', 'imageUrl',
+          'description', 'specs', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60
+        && data.category in ['Celulares', 'Notebooks', 'PCs', 'Tablets', 'Acessórios']
+        && data.condition in ['Novo', 'Seminovo']
+        && data.price is number && data.price >= 0 && data.price <= 1000000
+        && data.stockStatus in ['Em estoque', 'Últimas unidades', 'Sob encomenda', 'Esgotado']
+        && data.featured is bool
+        && data.active is bool
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && isValidSpecs(data.specs)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data.keys().hasAll([
+          'companyName', 'ownerName', 'whatsapp', 'landline',
+          'instagram', 'address', 'hours', 'aboutText', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'companyName', 'ownerName', 'whatsapp', 'landline',
+          'instagram', 'address', 'hours', 'aboutText', 'updatedAt'
+        ])
+        && data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 100
+        && data.ownerName is string && data.ownerName.size() <= 100
+        && data.whatsapp is string && data.whatsapp.size() >= 8 && data.whatsapp.size() <= 30
+        && data.landline is string && data.landline.size() <= 30
+        && data.instagram is string && data.instagram.size() <= 80
+        && data.address is string && data.address.size() >= 5 && data.address.size() <= 250
+        && data.hours is string && data.hours.size() >= 3 && data.hours.size() <= 200
+        && data.aboutText is string && data.aboutText.size() <= 2000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data, adminId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'name', 'role', 'active', 'addedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'name', 'role', 'active', 'addedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == adminId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.role in ['owner', 'admin']
+        && data.active is bool
+        && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccessControl(data) {
+      return data.keys().hasAll(['bootstrapRevoked', 'ownerUid', 'updatedAt'])
+        && data.keys().hasOnly(['bootstrapRevoked', 'ownerUid', 'updatedAt'])
+        && data.bootstrapRevoked is bool
+        && isValidId(data.ownerUid)
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /products/{productId} {
+      allow get: if isValidId(productId) && ((resource != null && existing().active == true) || isVerifiedAdmin());
+      allow list: if existing().active == true || isVerifiedAdmin();
+      allow create: if isValidId(productId)
+        && isVerifiedAdmin()
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId)
+        && isVerifiedAdmin()
+        && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'brand', 'category', 'condition', 'price',
+          'stockStatus', 'featured', 'active', 'imageUrl',
+          'description', 'specs', 'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isVerifiedAdmin();
+    }
+
+    match /settings/store {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isVerifiedAdmin()
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedAdmin()
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'companyName', 'ownerName', 'whatsapp', 'landline',
+          'instagram', 'address', 'hours', 'aboutText', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /settings/access {
+      allow get: if isVerifiedAdmin();
+      allow list: if false;
+      allow create: if isVerifiedAdmin()
+        && isValidAccessControl(incoming())
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/admins/$(incoming().ownerUid))
+        && getAfter(/databases/$(database)/documents/admins/$(incoming().ownerUid)).data.role == 'owner'
+        && getAfter(/databases/$(database)/documents/admins/$(incoming().ownerUid)).data.active == true;
+      allow update: if isVerifiedAdmin()
+        && isValidAccessControl(incoming())
+        && incoming().updatedAt == request.time
+        && (existing().bootstrapRevoked != true || incoming().bootstrapRevoked == true)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['bootstrapRevoked', 'ownerUid', 'updatedAt'])
+        && existsAfter(/databases/$(database)/documents/admins/$(incoming().ownerUid))
+        && getAfter(/databases/$(database)/documents/admins/$(incoming().ownerUid)).data.role == 'owner'
+        && getAfter(/databases/$(database)/documents/admins/$(incoming().ownerUid)).data.active == true;
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isSelf(adminId) || isVerifiedAdmin());
+      allow list: if isVerifiedAdmin();
+      allow create: if isValidId(adminId)
+        && isVerifiedAdmin()
+        && isValidAdminUser(incoming(), adminId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(adminId)
+        && isVerifiedAdmin()
+        && isValidAdminUser(incoming(), adminId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().uid == existing().uid
+        && incoming().addedBy == existing().addedBy
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'name', 'role', 'active', 'updatedAt'
+        ]);
+      allow delete: if isValidId(adminId)
+        && isVerifiedAdmin()
+        && (adminId != request.auth.uid || isBootstrapDev());
+    }
+  }
+}
